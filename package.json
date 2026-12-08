@@ -1,0 +1,46 @@
+{
+  "name": "weather-test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "up": "docker compose up --build",
+    "down": "docker compose down -v",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "e2e": "tsx scripts/e2e.ts",
+    "spy": "tsx scripts/claude-spy.ts",
+    "up:spy": "ANTHROPIC_API_KEY=spy-not-a-real-key ANTHROPIC_BASE_URL=http://host.docker.internal:8787 docker compose up --build -d",
+    "build:lambdas": "tsx infra/build-lambdas.ts",
+    "tf:local:up": "infra/terraform/scripts/local.sh up",
+    "tf:local:down": "infra/terraform/scripts/local.sh down",
+    "tf:aws:plan": "infra/terraform/scripts/aws.sh plan",
+    "tf:aws:apply": "infra/terraform/scripts/aws.sh apply",
+    "tf:aws:migrate": "infra/terraform/scripts/aws.sh migrate",
+    "tf:aws:destroy": "infra/terraform/scripts/aws.sh destroy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@aws-sdk/client-eventbridge": "^3.1186.0",
+    "@aws-sdk/client-lambda": "^3.1186.0",
+    "@aws-sdk/client-s3": "^3.1186.0",
+    "@aws-sdk/client-secrets-manager": "^3.1186.0",
+    "@aws-sdk/client-sqs": "^3.1186.0",
+    "@prisma/client": "^6.19.3",
+    "express": "^5.3.0",
+    "h3-js": "^4.5.0",
+    "ioredis": "^6.1.1",
+    "serverless-http": "^4.0.0"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-api-gateway": "^3.1186.0",
+    "@aws-sdk/client-cloudwatch-logs": "^3.1186.0",
+    "@types/archiver": "^7.0.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.7",
+    "archiver": "^7.0.1",
+    "esbuild": "^0.28.2",
+    "prisma": "^6.19.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

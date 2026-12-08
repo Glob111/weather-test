@@ -1,0 +1,96 @@
+name: weather
+
+services:
+  localstack:
+    image: localstack/localstack:4.14.0
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      SERVICES: s3,sqs,lambda,events,apigateway,iam,sts,logs
+      LAMBDA_DOCKER_NETWORK: weather-net
+      LAMBDA_RUNTIME_ENVIRONMENT_TIMEOUT: "60"
+      EXTRA_CORS_ALLOWED_ORIGINS: http://localhost:8080
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [weather]
+    # time for LocalStack to remove its Lambda containers before the network is deleted
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:4566/_localstack/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  postgres:
+    image: imresamu/postgis:17-3.5
+    environment:
+      POSTGRES_USER: weather
+      POSTGRES_PASSWORD: weather
+      POSTGRES_DB: weather
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [weather]
+    healthcheck:
+      # -h 127.0.0.1: the temporary server used during init does not listen on TCP
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "weather", "-d", "weather"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  redis:
+    image: redis:7-alpine
+    networks: [weather]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  deployer:
+    build:
+      context: .
+      dockerfile: infra/deployer.Dockerfile
+    environment:
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      DATABASE_URL: postgresql://weather:weather@postgres:5432/weather
+      REDIS_URL: redis://redis:6379
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+    depends_on:
+      localstack: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    networks: [weather]
+
+  # Only for the Terraform flow (infra/terraform): migrations + seed against the compose postgres,
+  # using the deployer image. `docker compose run --rm migrate`; not started by `docker compose up`.
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/deployer.Dockerfile
+    profiles: [tools]
+    command: ["sh", "-c", "npx prisma migrate deploy && node --import tsx prisma/seed.ts"]
+    environment:
+      DATABASE_URL: postgresql://weather:weather@postgres:5432/weather
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [weather]
+
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      deployer: { condition: service_completed_successfully }
+    networks: [weather]
+
+networks:
+  weather:
+    name: weather-net
+
+volumes:
+  pgdata:

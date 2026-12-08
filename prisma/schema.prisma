@@ -1,0 +1,61 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Location {
+  cellId        String                                 @id
+  slug          String                                 @unique
+  city          String
+  lat           Float
+  lng           Float
+  geom          Unsupported("geography(Point,4326)")?
+  users         User[]
+  forecasts     Forecast[]
+}
+
+model User {
+  id            Int            @id
+  name          String
+  cellId        String
+  pushToken     String
+  location      Location       @relation(fields: [cellId], references: [cellId])
+  notifications Notification[]
+
+  @@index([cellId])
+}
+
+model Forecast {
+  id        Int      @id @default(autoincrement())
+  cellId    String
+  date      String
+  data      Json
+  hash      String
+  updatedAt DateTime @updatedAt
+  location  Location @relation(fields: [cellId], references: [cellId])
+
+  @@unique([cellId, date])
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  cellId    String
+  date      String
+  type      String
+  title     String
+  body      String
+  dedupeKey String    @unique
+  status    String
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  claimedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, date])
+}
